@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Conveyance Tracker</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 12px;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: #f3f5f9;
+      color: #0f172a;
+    }
+    .card {
+      background: #ffffff;
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 12px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+    }
+    .app-title { margin: 0 0 4px 0; font-size: 1.25rem; font-weight: 800; }
+    .sub-title { margin: 0 0 12px 0; font-size: 0.85rem; color: #475569; }
+    .summary-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+    .stat-box { border: 1px solid #e2e8f0; border-radius: 10px; padding: 8px; text-align: center; }
+    .stat-label { font-size: 0.75rem; color: #64748b; }
+    .stat-val { font-size: 1.05rem; font-weight: 800; margin-top: 2px; }
+    .field-row { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+    .field-row label { font-weight: 700; min-width: 92px; font-size: 0.9rem; }
+    input, select {
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.92rem;
+      background: #fff;
+      width: 100%;
+    }
+    .field-row input, .field-row select { width: auto; }
+    input:disabled, select:disabled, .blocked-field {
+      background: #e2e8f0 !important;
+      color: #64748b !important;
+      border-color: #cbd5e1 !important;
+      cursor: not-allowed !important;
+      pointer-events: none;
+    }
+    .flex-1 { flex: 1; min-width: 170px; }
+    .move-card { border: 1px solid #cbd5e1; border-radius: 10px; padding: 10px; margin-bottom: 10px; background: #f8fafc; }
+    .move-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-weight: 700; }
+    .move-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .totals-bar {
+      display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+      background: #ecfdf5; color: #065f46; padding: 9px 12px; border-radius: 9px;
+      font-weight: 700; font-size: 0.88rem; margin-bottom: 10px;
+    }
+    .action-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .btn { border: 0; border-radius: 9px; padding: 11px 12px; font-size: 0.9rem; font-weight: 700; cursor: pointer; color: #fff; }
+    .btn-add { background: #334155; }
+    .btn-save { background: #0284c7; }
+    .btn-close { background: #0f766e; }
+    .btn-deposit { background: #2563eb; }
+    .btn-print { background: #0f172a; grid-column: span 2; }
+    .btn-remove { background: #fee2e2; color: #b91c1c; padding: 4px 9px; font-size: 0.78rem; border-radius: 6px; width: auto; }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .day-list-item { border-top: 1px solid #e2e8f0; padding: 9px 0; font-size: 0.88rem; }
+    .existing-note {
+      background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe;
+      padding: 8px 10px; border-radius: 8px; font-size: 0.82rem; margin-bottom: 10px; display: none;
+    }
+    .error-text { color: #b91c1c; font-size: 0.85rem; font-weight: 700; margin-top: 8px; }
+
+    /* Print Report Styles */
+    #printReport { display: none; }
+    .print-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      border-bottom: 2px solid #0f766e;
+      padding-bottom: 10px;
+      margin-bottom: 14px;
+    }
+    .print-title { margin: 0; font-size: 18px; font-weight: 800; color: #0f172a; }
+    .print-meta { font-size: 11px; color: #475569; margin-top: 3px; }
+    .print-section { margin-bottom: 16px; }
+    .print-section h3 {
+      margin: 0 0 6px 0;
+      font-size: 13px;
+      font-weight: 800;
+      color: #0f766e;
+      border-left: 4px solid #0f766e;
+      padding-left: 8px;
+    }
+    .print-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 10.5px;
+    }
+    .print-table th, .print-table td {
+      border: 1px solid #cbd5e1;
+      padding: 5px 6px;
+      vertical-align: top;
+    }
+    .print-table th {
+      background: #f1f5f9;
+      color: #0f172a;
+      font-weight: 700;
+      text-align: left;
+    }
+    .num { text-align: right !important; font-variant-numeric: tabular-nums; }
+    .center { text-align: center !important; }
+    .day-summary-row td {
+      background: #f0fdfa;
+      font-weight: 700;
+      color: #0f766e;
+      border-top: 1.5px solid #0f766e;
+      border-bottom: 1.5px solid #0f766e;
+    }
+    .total-row td { background: #ecfdf5; font-weight: 800; color: #065f46; }
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .kpi-card {
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 8px 10px;
+      background: #f8fafc;
+    }
+    .kpi-card .k-lbl { font-size: 10px; color: #64748b; text-transform: uppercase; }
+    .kpi-card .k-val { font-size: 15px; font-weight: 800; color: #0f172a; margin-top: 2px; }
+
+    @media print {
+      @page { size: A4 portrait; margin: 10mm; }
+      body { background: #fff !important; padding: 0 !important; margin: 0 !important; }
+      .screen-only, .no-print { display: none !important; }
+      #printReport { display: block !important; }
+      tr { page-break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="screen-only">
+    <div class="card">
+      <h1 class="app-title">Conveyance Tracker</h1>
+      <div class="sub-title">City Engineering Inspection Co. Ltd. — Survey &amp; Valuation Department</div>
+      <div class="field-row no-print">
+        <label for="monthFilter">Month:</label>
+        <select id="monthFilter" onchange="renderAll()">
+          <option value="ALL">All Months</option>
+        </select>
+      </div>
+      <div class="summary-grid">
+        <div class="stat-box"><div class="stat-label">Total Expense</div><div class="stat-val" id="sumExpense">0</div></div>
+        <div class="stat-box"><div class="stat-label">Total Deposit</div><div class="stat-val" id="sumDeposit">0</div></div>
+        <div class="stat-box"><div class="stat-label">Balance</div><div class="stat-val" id="sumBalance">0</div></div>
+      </div>
+    </div>
+
+    <div class="card no-print">
+      <div class="field-row">
+        <label for="dayDate">Day Date:</label>
+        <input type="date" id="dayDate" onchange="onDateChange()" />
+      </div>
+      <div class="field-row">
+        <label for="dayPurpose">Day Purpose:</label>
+        <input type="text" id="dayPurpose" class="flex-1" placeholder="একই দিনের কমন উদ্দেশ্য (যেমন: সাইট ভিজিট)" />
+      </div>
+      <div id="existingNote" class="existing-note"></div>
+      <div id="queueCount" class="sub-title">0 new move(s) in queue</div>
+      <div id="movesContainer"></div>
+
+      <div class="totals-bar">
+        <span>Trips: <strong id="dayTrips">0</strong></span>
+        <span>Fare: <strong id="dayFare">0</strong></span>
+        <span>Meal: <strong id="dayMeal">0</strong></span>
+        <span>Day Total: <strong id="dayTotal">0</strong></span>
+      </div>
+
+      <div class="action-row">
+        <button type="button" id="addMoveBtn" class="btn btn-add" onclick="addMoveRow()">+ Add Move</button>
+        <button type="button" id="saveDraftBtn" class="btn btn-save" onclick="handleSaveDraft()">Save</button>
+        <button type="button" id="closeDayBtn" class="btn btn-close" onclick="handleCloseDay()">Close Day</button>
+        <button type="button" id="addDepositBtn" class="btn btn-deposit" onclick="handleAddDeposit()">+ Add Deposit</button>
+        <button type="button" id="printSheetBtn" class="btn btn-print" onclick="printSheet()">Print Sheet</button>
+      </div>
+      <div id="errBox" class="error-text"></div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <strong>Saved &amp; Closed Days</strong>
+        <span id="filterLabel" class="sub-title" style="margin:0;">All months</span>
+      </div>
+      <div id="daysList"></div>
+    </div>
+  </div>
+
+  <!-- Smart PDF / Print Report Container -->
+  <div id="printReport"></div>
+
+  <script>
+    const GAS_URL = 'https://script.google.com/macros/s/AKfycbybPpVGiu8VAnFZyM71dTafyLoc0TR8_O8UeRqX41EfiLbE9mFhFFap_n7ZBtTMw79-2g/exec';
+    let state = { drafts: {}, closed: {}, deposits: [] };
+    let moveSeqCounter = 0;
+
+    function todayISO() { return new Date().toISOString().slice(0, 10); }
+    function nowHHMM() { return new Date().toTimeString().slice(0, 5); }
+    function setErr(msg) { document.getElementById('errBox').textContent = msg || ''; }
+    function fmt(n) { return Number(n || 0).toLocaleString(); }
+
+    function escapeHtml(s) {
+      return String(s || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function getExistingClosedCount(dateKey) {
+      const closedObj = state.closed && state.closed[dateKey];
+      return closedObj && Array.isArray(closedObj.moves) ? closedObj.moves.length : 0;
+    }
+
+    function applyMealState(row) {
+      if (!row) return;
+      const mealEl = row.querySelector('.m-meal');
+      if (!mealEl) return;
+      const isMeal = String(mealEl.value || 'None').trim() !== 'None';
+
+      const targets = [
+        row.querySelector('.m-from'),
+        row.querySelector('.m-to'),
+        row.querySelector('.m-vehicle'),
+        row.querySelector('.m-fare')
+      ];
+
+      targets.forEach(el => {
+        if (!el) return;
+        el.disabled = isMeal;
+        if (isMeal) {
+          el.setAttribute('disabled', 'disabled');
+          el.classList.add('blocked-field');
+          if (el.tagName === 'SELECT') el.value = 'Bus';
+          else el.value = '';
+        } else {
+          el.removeAttribute('disabled');
+          el.classList.remove('blocked-field');
+        }
+      });
+
+      recalcDay();
+    }
+
+    function createMoveRow(data = {}) {
+      moveSeqCounter += 1;
+      const dateKey = document.getElementById('dayDate').value;
+      const baseCount = getExistingClosedCount(dateKey);
+      const seq = Number(data.seq || (baseCount + moveSeqCounter));
+      const time = data.time || nowHHMM();
+      const div = document.createElement('div');
+      div.className = 'move-row move-card';
+      div.dataset.seq = String(seq);
+      div.dataset.time = time;
+      div.innerHTML = `
+        <div class="move-head">
+          <span>Move #${seq} (${time})</span>
+          <button type="button" class="btn btn-remove" onclick="removeMoveRow(this)">Remove</button>
+        </div>
+        <div class="move-grid">
+          <input type="text" class="m-from" placeholder="From" value="${escapeHtml(data.from || '')}" oninput="recalcDay()" />
+          <input type="text" class="m-to" placeholder="To" value="${escapeHtml(data.to || '')}" oninput="recalcDay()" />
+          <select class="m-vehicle" onchange="recalcDay()">
+            ${['Bus', 'CNG', 'Rickshaw', 'Bike', 'Train', 'Other'].map(v =>
+              `<option value="${v}" ${data.vehicle === v ? 'selected' : ''}>${v}</option>`
+            ).join('')}
+          </select>
+          <select class="m-meal">
+            ${['None', 'Breakfast', 'Lunch', 'Dinner', 'Snacks'].map(m =>
+              `<option value="${m}" ${data.meal === m ? 'selected' : ''}>${m}</option>`
+            ).join('')}
+          </select>
+          <input type="number" class="m-fare" placeholder="Fare" min="0" value="${Number(data.fare || 0) || ''}" oninput="recalcDay()" />
+          <input type="number" class="m-meal-cost" placeholder="Lunch / Dinner" min="0" value="${Number(data.mealCost || 0) || ''}" oninput="recalcDay()" />
+        </div>
+      `;
+      document.getElementById('movesContainer').appendChild(div);
+
+      const mealSel = div.querySelector('.m-meal');
+      mealSel.addEventListener('change', () => applyMealState(div));
+      mealSel.addEventListener('input', () => applyMealState(div));
+      applyMealState(div);
+    }
+
+    function removeMoveRow(btn) {
+      const row = btn.closest('.move-row');
+      if (row) row.remove();
+      recalcDay();
+    }
+
+    function collectOrderedMoves() {
+      const dateKey = document.getElementById('dayDate').value;
+      const baseCount = getExistingClosedCount(dateKey);
+      return [...document.querySelectorAll('.move-row')].map((row, idx) => {
+        const meal = row.querySelector('.m-meal')?.value || 'None';
+        const isMeal = meal !== 'None';
+        return {
+          from: isMeal ? '' : (row.querySelector('.m-from')?.value || '').trim(),
+          to: isMeal ? '' : (row.querySelector('.m-to')?.value || '').trim(),
+          vehicle: isMeal ? '' : (row.querySelector('.m-vehicle')?.value || 'Bus'),
+          fare: isMeal ? 0 : Number(row.querySelector('.m-fare')?.value || 0),
+          meal: meal,
+          mealCost: Number(row.querySelector('.m-meal-cost')?.value || 0),
+          time: row.dataset.time || nowHHMM(),
+          seq: Number(row.dataset.seq || (baseCount + idx + 1))
+        };
+      });
+    }
+
+    function recalcDay() {
+      const moves = collectOrderedMoves();
+      const trips = moves.filter(m => m.from || m.to || m.fare > 0).length;
+      const fare = moves.reduce((s, m) => s + Number(m.fare || 0), 0);
+      const meal = moves.reduce((s, m) => s + Number(m.mealCost || 0), 0);
+      document.getElementById('queueCount').textContent = moves.length + ' new move(s) in queue';
+      document.getElementById('dayTrips').textContent = trips;
+      document.getElementById('dayFare').textContent = fare;
+      document.getElementById('dayMeal').textContent = meal;
+      document.getElementById('dayTotal').textContent = fare + meal;
+    }
+
+    function addMoveRow() { createMoveRow({ time: nowHHMM() }); }
+
+    function setButtonsBusy(busy) {
+      ['addMoveBtn', 'saveDraftBtn', 'closeDayBtn', 'addDepositBtn', 'printSheetBtn'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.disabled = busy;
+      });
+    }
+
+    async function postToGas(action, payload) {
+      try {
+        const res = await fetch(GAS_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action, payload })
+        });
+        return await res.json();
+      } catch (e) {
+        const q = JSON.parse(localStorage.getItem('CT_OFFLINE_QUEUE') || '[]');
+        q.push({ action, payload, time: new Date().toISOString() });
+        localStorage.setItem('CT_OFFLINE_QUEUE', JSON.stringify(q));
+        return { ok: true, offline: true, message: 'নেট নেই—ফোনে অফলাইন কিউতে সেভ হয়েছে!' };
+      }
+    }
+
+    function buildReportData(monthFilter) {
+      const allDates = Array.from(new Set([
+        ...Object.keys(state.drafts || {}),
+        ...Object.keys(state.closed || {}),
+        ...(state.deposits || []).map(d => String(d.date || '').slice(0, 10)).filter(Boolean)
+      ])).sort((a, b) => a.localeCompare(b));
+
+      const filteredDates = allDates.filter(d => monthFilter === 'ALL' || d.startsWith(monthFilter));
+      const depositsFiltered = (state.deposits || []).filter(
+        dep => monthFilter === 'ALL' || String(dep.date || '').startsWith(monthFilter)
+      );
+
+      const depositByDate = {};
+      depositsFiltered.forEach(dep => {
+        const k = String(dep.date || '').slice(0, 10);
+        depositByDate[k] = (depositByDate[k] || 0) + Number(dep.amount || 0);
+      });
+
+      const monthlyMap = {};
+      const dailyRows = [];
+      const dayGroups = [];
+
+      let grandFare = 0, grandMeal = 0, grandExpense = 0, grandDeposit = 0, grandItems = 0;
+
+      filteredDates.forEach(d => {
+        const closedObj = (state.closed && state.closed[d]) || {};
+        const draftObj = (state.drafts && state.drafts[d]) || {};
+        const moves = [...(closedObj.moves || []), ...(draftObj.moves || [])];
+        const purpose = draftObj.dayPurpose || closedObj.dayPurpose || '';
+        const dep = Number(depositByDate[d] || 0);
+
+        let dayFare = 0, dayMeal = 0;
+        const groupMoves = [];
+
+        moves.forEach((m, idx) => {
+          const fare = Number(m.fare || 0);
+          const mealCost = Number(m.mealCost || 0);
+          dayFare += fare;
+          dayMeal += mealCost;
+          groupMoves.push({
+            date: d,
+            seq: m.seq || (idx + 1),
+            from: m.meal && m.meal !== 'None' ? '—' : (m.from || '—'),
+            to: m.meal && m.meal !== 'None' ? '—' : (m.to || '—'),
+            vehicle: m.meal && m.meal !== 'None' ? '—' : (m.vehicle || 'Bus'),
+            fare,
+            meal: m.meal && m.meal !== 'None' ? m.meal : '—',
+            mealCost,
+            total: fare + mealCost,
+            purpose
+          });
+        });
+
+        const dayExpense = dayFare + dayMeal;
+        dailyRows.push({
+          date: d,
+          items: moves.length,
+          fare: dayFare,
+          meal: dayMeal,
+          expense: dayExpense,
+          deposit: dep
+        });
+
+        if (groupMoves.length > 0) {
+          dayGroups.push({
+            date: d,
+            items: groupMoves.length,
+            fare: dayFare,
+            meal: dayMeal,
+            total: dayExpense,
+            moves: groupMoves
+          });
+        }
+
+        const ym = d.slice(0, 7);
+        if (!monthlyMap[ym]) {
+          monthlyMap[ym] = { month: ym, days: 0, items: 0, fare: 0, meal: 0, expense: 0, deposit: 0 };
+        }
+        if (moves.length > 0) monthlyMap[ym].days += 1;
+        monthlyMap[ym].items += moves.length;
+        monthlyMap[ym].fare += dayFare;
+        monthlyMap[ym].meal += dayMeal;
+        monthlyMap[ym].expense += dayExpense;
+
+        grandFare += dayFare;
+        grandMeal += dayMeal;
+        grandExpense += dayExpense;
+        grandItems += moves.length;
+      });
+
+      depositsFiltered.forEach(dep => {
+        const ym = String(dep.date || '').slice(0, 7);
+        const amt = Number(dep.amount || 0);
+        if (!monthlyMap[ym]) {
+          monthlyMap[ym] = { month: ym, days: 0, items: 0, fare: 0, meal: 0, expense: 0, deposit: 0 };
+        }
+        monthlyMap[ym].deposit += amt;
+        grandDeposit += amt;
+      });
+
+      const monthlyRows = Object.keys(monthlyMap).sort().map(k => monthlyMap[k]);
+
+      return {
+        monthlyRows,
+        dailyRows,
+        dayGroups,
+        grandFare,
+        grandMeal,
+        grandExpense,
+        grandDeposit,
+        grandBalance: grandDeposit - grandExpense,
+        grandItems
+      };
+    }
+
+    function renderPrintReport() {
+      const month = document.getElementById('monthFilter').value || 'ALL';
+      const r = buildReportData(month);
+      const printedAt = new Date().toLocaleString();
+
+      const monthlyHtml = r.monthlyRows.map(m => `
+        <tr>
+          <td class="center"><strong>${escapeHtml(m.month)}</strong></td>
+          <td class="center">${m.days}</td>
+          <td class="center">${m.items}</td>
+          <td class="num">${fmt(m.fare)}</td>
+          <td class="num">${fmt(m.meal)}</td>
+          <td class="num"><strong>${fmt(m.expense)}</strong></td>
+          <td class="num">${fmt(m.deposit)}</td>
+          <td class="num"><strong>${fmt(m.deposit - m.expense)}</strong></td>
+        </tr>
+      `).join('') || '<tr><td colspan="8" class="center">No data</td></tr>';
+
+      const dailyHtml = r.dailyRows.map(d => `
+        <tr>
+          <td class="center"><strong>${escapeHtml(d.date)}</strong></td>
+          <td class="center">${d.items || '—'}</td>
+          <td class="num">${d.fare ? fmt(d.fare) : '—'}</td>
+          <td class="num">${d.meal ? fmt(d.meal) : '—'}</td>
+          <td class="num"><strong>${d.expense ? fmt(d.expense) : '—'}</strong></td>
+          <td class="num">${d.deposit ? fmt(d.deposit) : '—'}</td>
+        </tr>
+      `).join('') || '<tr><td colspan="6" class="center">No data</td></tr>';
+
+      const detailHtml = r.dayGroups.map(g => {
+        const rows = g.moves.map(row => `
+          <tr>
+            <td class="center">${escapeHtml(row.date)}</td>
+            <td class="center">${row.seq}</td>
+            <td>${escapeHtml(row.from)}</td>
+            <td>${escapeHtml(row.to)}</td>
+            <td class="center">${escapeHtml(row.vehicle)}</td>
+            <td class="num">${row.fare ? fmt(row.fare) : '—'}</td>
+            <td class="center">${escapeHtml(row.meal)}</td>
+            <td class="num">${row.mealCost ? fmt(row.mealCost) : '—'}</td>
+            <td class="num"><strong>${fmt(row.total)}</strong></td>
+            <td>${escapeHtml(row.purpose)}</td>
+          </tr>
+        `).join('');
+
+        const summaryRow = `
+          <tr class="day-summary-row">
+            <td class="center">Day Summary (${escapeHtml(g.date)})</td>
+            <td class="center">${g.items} items</td>
+            <td colspan="3" class="center">—</td>
+            <td class="num">${fmt(g.fare)}</td>
+            <td class="center">—</td>
+            <td class="num">${fmt(g.meal)}</td>
+            <td class="num">${fmt(g.total)}</td>
+            <td class="center">—</td>
+          </tr>
+        `;
+        return rows + summaryRow;
+      }).join('') || '<tr><td colspan="10" class="center">No itemized moves</td></tr>';
+
+      document.getElementById('printReport').innerHTML = `
+        <div class="print-header">
+          <div>
+            <h2 class="print-title">Conveyance Tracker — Statement</h2>
+            <div class="print-meta">City Engineering Inspection Co. Ltd. — Survey &amp; Valuation Department</div>
+            <div class="print-meta">Period: <strong>${month === 'ALL' ? 'All Months' : escapeHtml(month)}</strong></div>
+          </div>
+          <div class="print-meta" style="text-align:right;">
+            Printed: ${escapeHtml(printedAt)}
+          </div>
+        </div>
+
+        <div class="kpi-strip">
+          <div class="kpi-card"><div class="k-lbl">Total Expense</div><div class="k-val">${fmt(r.grandExpense)}</div></div>
+          <div class="kpi-card"><div class="k-lbl">Total Deposit</div><div class="k-val">${fmt(r.grandDeposit)}</div></div>
+          <div class="kpi-card"><div class="k-lbl">Balance</div><div class="k-val">${fmt(r.grandBalance)}</div></div>
+        </div>
+
+        <div class="print-section">
+          <h3>1. Monthly Summary</h3>
+          <table class="print-table">
+            <thead>
+              <tr>
+                <th class="center">Month</th>
+                <th class="center">Days</th>
+                <th class="center">Items</th>
+                <th class="num">Total Fare</th>
+                <th class="num">Total Meal</th>
+                <th class="num">Total Expense</th>
+                <th class="num">Total Deposit</th>
+                <th class="num">Balance</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${monthlyHtml}
+              <tr class="total-row">
+                <td class="center">TOTAL</td>
+                <td class="center">${r.dailyRows.filter(x => x.items > 0).length}</td>
+                <td class="center">${r.grandItems}</td>
+                <td class="num">${fmt(r.grandFare)}</td>
+                <td class="num">${fmt(r.grandMeal)}</td>
+                <td class="num">${fmt(r.grandExpense)}</td>
+                <td class="num">${fmt(r.grandDeposit)}</td>
+                <td class="num">${fmt(r.grandBalance)}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="print-section">
+          <h3>2. Daily Conveyance Summary</h3>
+          <table class="print-table">
+            <thead>
+              <tr>
+                <th class="center">Date</th>
+                <th class="center">Items</th>
+                <th class="num">Fare</th>
+                <th class="num">Meal</th>
+                <th class="num">Expense</th>
+                <th class="num">Deposit</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${dailyHtml}
+              <tr class="total-row">
+                <td class="center">TOTAL</td>
+                <td class="center">${r.grandItems}</td>
+                <td class="num">${fmt(r.grandFare)}</td>
+                <td class="num">${fmt(r.grandMeal)}</td>
+                <td class="num">${fmt(r.grandExpense)}</td>
+                <td class="num">${fmt(r.grandDeposit)}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="print-section">
+          <h3>3. Daily Details (with Day Summary)</h3>
+          <table class="print-table">
+            <thead>
+              <tr>
+                <th class="center">Date</th>
+                <th class="center">#</th>
+                <th>From</th>
+                <th>To</th>
+                <th class="center">Vehicle</th>
+                <th class="num">Fare</th>
+                <th class="center">Meal</th>
+                <th class="num">Meal Cost</th>
+                <th class="num">Total</th>
+                <th>Purpose</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${detailHtml}
+              <tr class="total-row">
+                <td class="center">GRAND TOTAL</td>
+                <td class="center">${r.grandItems} items</td>
+                <td colspan="3" class="center">—</td>
+                <td class="num">${fmt(r.grandFare)}</td>
+                <td class="center">—</td>
+                <td class="num">${fmt(r.grandMeal)}</td>
+                <td class="num">${fmt(r.grandExpense)}</td>
+                <td></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function printSheet() {
+      renderPrintReport();
+      setTimeout(() => window.print(), 60);
+    }
+
+    function onDateChange() {
+      setErr('');
+      const dateKey = document.getElementById('dayDate').value;
+      const container = document.getElementById('movesContainer');
+      container.innerHTML = '';
+      moveSeqCounter = 0;
+
+      const closedObj = state.closed && state.closed[dateKey];
+      const draftObj = state.drafts && state.drafts[dateKey];
+      const existingCount = closedObj && Array.isArray(closedObj.moves) ? closedObj.moves.length : 0;
+
+      const noteEl = document.getElementById('existingNote');
+      if (existingCount > 0) {
+        noteEl.style.display = 'block';
+        noteEl.textContent = dateKey + ' তারিখে ইতিমধ্যে ' + existingCount + ' টি এন্ট্রি শিটে ক্লোজ করা আছে। নতুন এন্ট্রি দিলে সিরিয়াল #' + (existingCount + 1) + ' থেকে যোগ হবে।';
+      } else {
+        noteEl.style.display = 'none';
+      }
+
+      document.getElementById('dayPurpose').value =
+        (draftObj && draftObj.dayPurpose) || (closedObj && closedObj.dayPurpose) || '';
+
+      const draftMoves = (draftObj && draftObj.moves) || [];
+      if (draftMoves.length) draftMoves.forEach(m => createMoveRow(m));
+      else createMoveRow({ time: nowHHMM() });
+    }
+
+    async function handleSaveDraft() {
+      setErr('');
+      const dayDate = document.getElementById('dayDate').value;
+      if (!dayDate) return setErr('আগে Day Date দিন।');
+      const payload = { dayDate, dayPurpose: document.getElementById('dayPurpose').value || '', moves: collectOrderedMoves() };
+      setButtonsBusy(true);
+      const res = await postToGas('saveDraftMoves', payload);
+      setButtonsBusy(false);
+      alert((res && res.message) || 'Draft saved.');
+      if (!res.offline) loadBootstrap();
+    }
+
+    async function handleCloseDay() {
+      setErr('');
+      const dayDate = document.getElementById('dayDate').value;
+      if (!dayDate) return setErr('আগে Day Date দিন।');
+      if (!confirm(dayDate + ' এর এন্ট্রিগুলো আগের সিরিয়ালের পর শিটে যোগ করবেন?')) return;
+      const payload = { dayDate, dayPurpose: document.getElementById('dayPurpose').value || '', moves: collectOrderedMoves() };
+      setButtonsBusy(true);
+      const res = await postToGas('closeDayMoves', payload);
+      setButtonsBusy(false);
+      alert((res && res.message) || 'Entries appended.');
+      if (!res.offline) loadBootstrap();
+    }
+
+    async function handleAddDeposit() {
+      setErr('');
+      const dateKey = document.getElementById('dayDate').value || todayISO();
+      const raw = prompt(dateKey + ' তারিখের Deposit পরিমাণ লিখুন:');
+      const amount = Number(String(raw || '').replace(/,/g, '').trim());
+      if (!amount || amount <= 0) return;
+      setButtonsBusy(true);
+      const res = await postToGas('addDepositEntry', { date: dateKey, amount: amount, note: 'Field deposit' });
+      setButtonsBusy(false);
+      if (res && res.offline) alert(res.message);
+      else loadBootstrap();
+    }
+
+    function renderAll() {
+      const month = document.getElementById('monthFilter').value;
+      document.getElementById('filterLabel').textContent = month === 'ALL' ? 'All months' : month;
+
+      const allDates = Array.from(new Set([
+        ...Object.keys(state.drafts || {}),
+        ...Object.keys(state.closed || {})
+      ])).sort((a, b) => a.localeCompare(b));
+
+      const months = Array.from(new Set(allDates.map(d => d.slice(0, 7)))).sort();
+      const sel = document.getElementById('monthFilter');
+      const prev = sel.value;
+      sel.innerHTML = '<option value="ALL">All Months</option>' +
+        months.map(m => `<option value="${m}" ${m === prev ? 'selected' : ''}>${m}</option>`).join('');
+
+      const r = buildReportData(month);
+      const listHtml = r.dailyRows
+        .filter(d => d.items > 0)
+        .map(d => {
+          const closedMoves = (state.closed && state.closed[d.date] && state.closed[d.date].moves) || [];
+          const draftMoves = (state.drafts && state.drafts[d.date] && state.drafts[d.date].moves) || [];
+          const combined = [...closedMoves, ...draftMoves];
+          const movesText = combined.map((m, i) => {
+            const label = m.meal && m.meal !== 'None'
+              ? `${m.meal}`
+              : `${m.from || '?'} → ${m.to || '?'}`;
+            return `#${m.seq || (i + 1)} ${label} (${Number(m.fare || 0) + Number(m.mealCost || 0)})`;
+          }).join(', ');
+          return `
+            <div class="day-list-item">
+              <strong>${d.date}</strong> — (Total: <strong>${d.expense}</strong>)
+              <div class="sub-title" style="margin:3px 0 0 0;">${movesText || 'No moves'}</div>
+            </div>
+          `;
+        }).join('');
+
+      document.getElementById('sumExpense').textContent = fmt(r.grandExpense);
+      document.getElementById('sumDeposit').textContent = fmt(r.grandDeposit);
+      document.getElementById('sumBalance').textContent = fmt(r.grandBalance);
+      document.getElementById('daysList').innerHTML = listHtml || '<div class="sub-title">No records yet.</div>';
+      renderPrintReport();
+    }
+
+    async function loadBootstrap() {
+      try {
+        const res = await fetch(GAS_URL + '?action=bootstrap');
+        const data = await res.json();
+        state = {
+          drafts: (data && data.drafts) || {},
+          closed: (data && data.closed) || {},
+          deposits: (data && data.deposits) || []
+        };
+        localStorage.setItem('CT_CACHE', JSON.stringify(state));
+        renderAll();
+        if (!document.getElementById('dayDate').value) document.getElementById('dayDate').value = todayISO();
+        onDateChange();
+      } catch (e) {
+        const cached = localStorage.getItem('CT_CACHE');
+        if (cached) {
+          state = JSON.parse(cached);
+          renderAll();
+          setErr('অফলাইন মোড: ফোনে সেভ থাকা ডাটা দেখাচ্ছে।');
+        } else {
+          setErr('নেট কানেকশন নেই এবং ফোনে কোনো ক্যাশ ডাটা নেই।');
+        }
+      }
+    }
+
+    document.getElementById('dayDate').value = todayISO();
+    createMoveRow({ time: nowHHMM() });
+    loadBootstrap();
+  </script>
+</body>
+</html>
