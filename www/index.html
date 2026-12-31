@@ -32,7 +32,7 @@
     .pill.warn { background: #fef3c7; color: #92400e; }
     .summary-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
     .stat-box { border: 1px solid #e2e8f0; border-radius: 10px; padding: 9px; text-align: center; background: #f8fafc; }
-    .stat-label { font-size: 0.74rem; color: #64848b; }
+    .stat-label { font-size: 0.74rem; color: #64748b; }
     .stat-val { font-size: 1.05rem; font-weight: 800; margin-top: 2px; }
     .field-row { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
     .field-row label { font-weight: 700; min-width: 96px; font-size: 0.9rem; }
@@ -246,9 +246,12 @@
     }
 
     function toDateKey(val) {
-      const s = String(val || '').trim();
-      const m = s.match(/^(\d{4}-\d{2}-\d{2})/);
-      if (m) return m[1];
+      if (!val) return '';
+      const s = String(val).trim();
+      let m = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+      if (m) return m[1] + '-' + String(m[2]).padStart(2, '0') + '-' + String(m[3]).padStart(2, '0');
+      m = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
+      if (m) return m[3] + '-' + String(m[2]).padStart(2, '0') + '-' + String(m[1]).padStart(2, '0');
       const d = new Date(s);
       if (!isNaN(d.getTime())) {
         return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -257,23 +260,15 @@
     }
 
     function toMonthKey(val) {
-      const s = String(val || '').trim();
-      const m = s.match(/^(\d{4}-\d{2})/);
-      if (m) return m[1];
-      const d = new Date(s);
-      if (!isNaN(d.getTime())) {
-        return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
-      }
-      return '';
+      const dk = toDateKey(val);
+      return dk ? dk.slice(0, 7) : '';
     }
 
     function formatMonthLabel(ym) {
       if (!ym || ym === 'ALL') return 'All Months';
-      const parts = ym.split('-');
+      const parts = String(ym).split('-');
       if (parts.length !== 2) return ym;
-      const d = new Date(Number(parts[0]), Number(parts[1]) - 1, 1);
-      if (isNaN(d.getTime())) return ym;
-      return d.toLocaleString('en-US', { month: 'long', year: 'numeric' });
+      return String(parts[1]).padStart(2, '0') + '/' + parts[0];
     }
 
     function getQueue() {
@@ -806,6 +801,11 @@
     createMoveRow({ time: nowHHMM() });
     renderAll();
     loadBootstrap();
+
+    window.addEventListener('online', () => {
+      setNetPill(true, 'Online — Syncing...');
+      syncOfflineQueue(true);
+    });
   </script>
 </body>
 </html>
